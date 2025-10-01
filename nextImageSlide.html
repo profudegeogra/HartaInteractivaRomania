@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Automatic Image Gallery</title>
+  <style>
+    body {
+      text-align: center;
+      background-color: #f0f8ff;
+      font-family: Arial, sans-serif;
+    }
+
+    #playSoundButton {
+  display: inline;
+
+  margin-left:250px;
+ 
+  background-color: #0077cc;
+  color: white;
+  border: none;
+  font-size: 16px;
+  border-radius: 8px;
+  cursor: pointer;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  transition: background-color 0.3s ease;
+}
+
+#playSoundButton:hover {
+  background-color: #005fa3;
+}
+
+
+/* Bounce animation */
+@keyframes bounce {
+  0%, 100% {
+    transform: scale(1);
+  }
+  30% {
+    transform: scale(1.1);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+  70% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+
+@keyframes pulse{
+
+  0%{
+
+    transform:scale (1)
+  }
+  50%{
+
+    transform: scale(1.05)/*Creste dimensiunea*/
+  }
+  100%{
+transform:scale(1)
+
+  }
+}
+
+/* Apply the bounce effect when the .playing class is added */
+.playing {
+  animation: bounce 1.6s ease;
+  background-color: #ccc;
+}
+
+
+
+
+    button {
+      padding: 10px;
+      font-size: 16px;
+      margin: 10px 5px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    #galleryImage {
+      width: 100%;
+      max-width: 350px;
+      height: 300px;
+      object-fit: cover;
+      border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+      margin: 20px auto;
+      display: block;
+      transition: opacity 0.5s ease-in-out;
+    }
+
+    #nameOfBird {
+      color: #003366;
+      padding: 10px 20px;
+      border-radius: 8px;
+      text-transform: uppercase;
+      font-weight: bold;
+      font-family: Arial, sans-serif;
+    }
+    #progressBarContainer {
+  width: 80%;
+  height: 20px;
+  background-color: #ccc;
+  border-radius: 10px;
+  margin: 10px auto;
+  overflow: hidden;
+}
+
+#progressBar {
+  height: 100%;
+  width: 0%;
+  background-color: #0077cc;
+  transition: width 0.3s ease-in-out;
+}
+/* Butonul pentru închidere */
+.close-btn {
+      background-color: red;
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+
+    #popup {
+      display: none; /* Inițial ascuns */
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+      z-index: 1000; /* Asigură-te că pop-up-ul este deasupra altor elemente */
+    }
+  </style>
+</head>
+<body>
+
+
+  <div id="popup">
+    <h2>Cum se foloseste aplicatia</h2>
+    <p>Aceasta aplicatie  te va ajuta sa recunosti pasarile din Romania</p>
+    <p>Pentru a vedea urmatoarea pasare apasa Next, Pentru a  vedea  imaginea anterioara  apasa Previous</p>
+    <p>Foloseste  butonul Start Slideshow pentru a vedea imginile sub forma unui slide. Apasa Stop pentru a opri acest slide</p>
+    <p>Butonul Curiozitati te va ajuta sa descoperi   lucruri interesante despre pasarea curenta</p>
+    <p>Butonul Vezi mai multe Pasari iti va prezenta inca 4  pasari din specia respectiva</p>
+    <p>Apasand butonul Sunet o sa descoperi cum canta pasarea respectiva</p>
+    <button class="close-btn" onclick="closePopup()">Închide</button>
+
+  </div>
+  <h1>Pasari din Romania</h1>
+  <div id="progressBarContainer">
+    <div id="progressBar"></div>
+  </div>
+  <div id="progressIndicator" style="margin-top: 5px; font-weight: bold;"></div>
+
+  <img id="galleryImage" src="" alt="Gallery Image">
+  <button onclick ="ascultaSunet()" id="playSoundButton"> Sunet</button>
+
+
+  <div id="nameOfBird"></div>
+  <div  id="divMoreImages"></div>
+  <div id="divImagini"></div>
+  <div  id="divCuriozitatiPasari"></div>
+  <div id="finalMessage"></div>
+
+  <button id='previousButton'>Previous</button>
+  <button id="nextButton">Next</button>
+  <button id="startAutoPlay">Start Slideshow</button>
+  <button id="stopAutoPlay" disabled>Stop Slideshow</button>
+  <button onclick="afiseazaCuriozitatePasare()" id="curiozitati">Curiozitati</button>
+
+  <script>
+ // Variabila globală care ține evidența dacă pop-up-ul a fost deja arătat
+ let popupShown = false;
+
+
+
+// Verifică dacă pop-up-ul a fost deja arătat
+    if (!popupShown) {
+      // Afișează pop-up-ul doar dacă nu a fost arătat înainte
+      window.onload = function() {
+        document.getElementById("popup").style.display = "block";
+      
+        popupShown = true; // Setează variabila ca true pentru a evita afișarea pop-up-ului la următoarea încărcare
+      }
+    }
+
+     // Functie pentru a închide pop-up-ul
+     function closePopup() {
+      document.getElementById("popup").style.display = "none";
+     
+    }
+let audio = null;
+
+
+//Object for keep other  images for each  bird
+const obiectPasari = {
+  "Ciocarlie": [
+    "https://birdcount.in/wp-content/uploads/2016/09/303329591-Abhishek-Das-e1632897745648.jpg",
+    "https://cdn.download.ams.birds.cornell.edu/api/v2/asset/149049791/1200",
+    "https://cdn.download.ams.birds.cornell.edu/api/v1/asset/623956150/1200",
+    "https://www.bto.org/sites/default/files/birdfacts/00317_Crested%20Lark_John%20Harding.jpg",
+  ],
+  "Privighetoare": [
+    "https://americanornithology.org/wp-content/uploads/2020/03/LUSMEG-vertical-%C2%A9-Javier-de-la-Puente-2048x1536.jpg",
+    "https://www.birdspot.co.uk/wp-content/uploads/2017/08/nightingale-3.jpg.webp",
+    "https://s3.animalia.bio/animals/photos/full/1.25x1/common-nightingale.webp?id=bfad682a9565006f70ef2c9ec61fbb77",
+    "https://www.wildlifetrusts.org/sites/default/files/styles/spotlight_double_desk_wide/public/2017-12/Nightingale%202%20%28c%29%20Amy%20Lewis.webp?h=5b82fd31&itok=UULrrGQ-"
+  ],
+  "Stancuta": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQbj6Li9n16O2PE592kZ2hFHteSg2JLlnhqpg&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSIJBVdAsbtSg-8BujFw8liXW48j6WAzPAhnQ&s",
+    "https://birdwatchireland.ie/app/uploads/2019/03/Jackdaw-39-Michael-Finn-600x400.jpg",
+    "https://c02.purpledshub.com/uploads/sites/62/2015/06/GettyImages-144060676-114efd5.jpg"
+  ],
+  "Turturica": [
+    "https://www.sor.ro/wp-content/uploads/2021/04/Str_tur_Toni_Genes.jpg",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR7MOsAsXWOCecXNmyqmm9KuCWRCQu-FwROyg&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBW-tooaUYao00odtzprqi1_8ZR9dtQ1QtTQ&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTetLfVE7mRp5jjMRZ6P1UmUM1ocmT2_FUVmw&s"
+  ],
+  "Macaleandru": [
+    "https://valeailfovului.ro/wp-content/uploads/2018/01/Erithacus-rubecula-M%C4%82C%C4%82LEANDRU-1.jpg",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-Ny5EqjdcDCxNLYzxdwj85anJmuUzHefD2Q&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR-Ny5EqjdcDCxNLYzxdwj85anJmuUzHefD2Q&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQv9tLylpAISzihFLS313WDMF8GXCl6BQxJsQ&s"
+  ],
+ 
+  "Pitigoi": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTb0V3evoveXl1LajkEUfByrZfNGdJAOGz9zA&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRo1D_LlkLqtZYzjsSEJ-pUQg4ZUzB5yx1EpA&s ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQMwO2MiraV8QCaxxrb9JlPDUJAXKOOKLWHxA&s ",
+    " https://s3.animalia.bio/animals/photos/full/original/dscf2498-two-great-tits.webp"
+  ],
+
+
+  "Codobatura" : [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQsqQ4h97eFqT0sE-pgmJV8TKvuuwm8IA1cZg&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJJsAPn90okGR7dX6IzdbEY49H-XC3u6WfGw&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRsr4tcsus_Bi6SyjpUA5fsieeXyL0NoaulVxkxHBkQVgwDtTilhY1uuHtmpMxoEfmW9uQ&usqp=CAU ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSQ6hnAEmTX4sZmNvswnfMC1JmUsqtaLMCvIMHCL84nYL-KeCFc-1VXAMrsam_Ggh61rug&usqp=CAU"
+  ],
+
+  "Gaita": [
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Garrulus_glandarius_1_Luc_Viatour.jpg/1200px-Garrulus_glandarius_1_Luc_Viatour.jpg ",
+    "https://www.mammalweb.org/images/animals/Jay.jpg ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSR3brBgs6NRUesyFqBr6lLDEfB1HrQxy9QZP0wCGfo2g8yqXGRJRXKPgi__flAa3eD394&usqp=CAU ",
+    " https://www.aejames.com/wp-content/uploads/2018/12/Jay-bird-guide-%E2%80%93-Albert-E-James-and-Sons-900x566.jpg"
+  ],
+
+  "Cotofana": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTSnD2_3lGGE7ZEI1uQVOzOhxOqKzKWII99Vw&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTI518cSkhKKMuif72hbSk2GFH-2MznIXo5Lw&s ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS1-joBqnAmoITlbNgJnVt4Pl5lHwlluWcbIQ&s ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQcYh56h4xu2cis5A0eYPIycuByFiAganVnDw&s "
+  ],
+
+  "Mierla": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4bRULI8pvqe4XlWCQNCqhSsRqkZZzAWOuFw&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQR8AiJ3b_xrKchsuadftWN_d9EWphEdx4QZw&s",
+    "https://cdn.download.ams.birds.cornell.edu/api/v2/asset/44584641/900 ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQOXXQp7xX-Vom8HAXZ0mXPM86WrKovXYTgkg&s"
+  ],
+
+  "Ciocanitoare": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQpd4NvAJZgCn4_OoBrxTPiA5nshgWOLxD6MQ&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQHLUI1mlf9mcGpgsNvoirdTaeuRuKSGpD5zw&s",
+    "https://www.birdwatchingdaily.com/wp-content/uploads/2015/10/Great-Spotted-Woodpecker_660x440.jpg ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJoyQ0tYew6eQc3-pHeO0bp4gnfzfy8y4x5Q&s"
+  ],
+
+  
+  "Graur": [
+    " https://cdn.download.ams.birds.cornell.edu/api/v1/asset/317860951/1200",
+    " https://www.allaboutbirds.org/guide/assets/photo/303928891-480px.jpg",
+    " https://static01.nyt.com/images/2016/01/10/nyregion/10NATURE/10NATURE-articleLarge.jpg?quality=75&auto=webp&disable=upscale",
+    "https://birdlifedata.blob.core.windows.net/species-images/22710886.jpg "
+  ],
+
+  "Ciocanitoarea Verde - Ghionoaia": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSKLTJdbAcdfl5ywzn22zU5-s_JrzlSKYxKbw&s ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRDk_sjRDI-0C2aJsxYucJ4QWINOrCG6HIeNA&s ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRzgeqxfeCjDTTj0hQBQCD1oueS9wtrvphCOA&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTBSMHnDOhqCAi59ttuBJhzhzk5OO5uJe1YHw&s"
+  ],
+  "Pitulice": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRE6rDPjm7peG4dyALC3oigUlMsteWeSFf7iQ&s ",
+    "https://cdn.download.ams.birds.cornell.edu/api/v1/asset/444875141/1200 ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRq_jVJFBq6qArV0FfHyQsoHxOzoj7-RLZHEQ&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRJNGymvbJBBmpIJRK3CC4ggkEtlwoQeb6kF-bwjlWOnnLxvLM_lIgVvGCtakyz6eAEIHI&usqp=CAU "
+  ],
+  "Uliu Pasarar": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSum0yzq2hNEGYXc7Xeh8AK-Ee4JyASq5-SeA&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRng89TrquqglX0Dde3vQzV-NXdi8jYEUIXj56T2vX3ZTXGicqO4c3KJM80gwW2Dal5B9Q&usqp=CAU ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTfDesZ3hwNdI63I6scYtv8MG-I2c4psWntcQ&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS4XYJL1c6o8kyIHWG8jZTa6kiUAxkyLQSQyA&s"
+  ],
+  "Cinteza": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTiNVblSFxx5EU8hj11y3VzFq0NgWDcgPjxuQ&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSlTMuQv1_I_Qfhs4WyBUY2jcxF-XeJgDsu1g&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ9WB3a7JQTkuMeCMAiwoc2l0kMETjcFB07qCVfrzvjzQJrL4T-djsuzkrkbLVk23VVRxA&usqp=CAU",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRLVr5Z7MMfgglSqSSAtH5nXeNuNdK0IN3MoUQC3J88V4-FUViQsBhxp6vDBW49_eg3PH8&usqp=CAU"
+  ],
+  "Gugustiucul": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSFxSv95uKJiQEApEYbPYhgYPQ0CjyfnnJWkA&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRxhrPNkLxdmLDEI38LlURE-7A-2Nfi_3edmw&s ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS1iXP9FwlmdFuP79tIpggkdH6AtWGGa1bWEA&s ",
+    " https://cdn.download.ams.birds.cornell.edu/api/v2/asset/308119951/900"
+  ],
+  "Grangurul": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSZYyEtFy3ZlH4r1j5fb_uJ-P36Q5jEPkcEOg&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRW2dLK7M0F1y90Ofgws99bCuw4zQmPGIlzwQ&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT-evSLHVmNb_rEFlgTvqlmSMvyd6gOsoovKw&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTuW9nBDJNd-K6c1AIWOtbxgEMdrGPCLCJeZA&s"
+  ],
+  "Sticletele": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRrcwc-AxdexHzBWSLRMP2W7BJjgOEJEJ9tng&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR166fk2U-C0tfkPTvxNleuHCzG0RKGfhYQ9g&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRnJKAEIXGVfW4HU3VN2wh02_8fwMqkmaCEXQ&s",
+    "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEiZaBLnyjLu_wLJtTCOPwuDLjAO1k9uCnr0KWjzhW8ZadvksRgIFUfAxGpYliicxlx8S7FoiAC33Cu2nVn1JUPmxeJSnUTfCfG7gSsRZWdZ184lx5egr5q8xjtRqwZ881OespT5KS_NiWA/w640-h530/DSCN8193.JPG "
+  ],
+  "Botgros": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRHIvjsZxu5sAmmcxr0xixQoIGC7MhRqh96Jg&s ",
+    "https://www.retezat.ro/resized/foto/coccothraustes%20coccothraustes%20p9047862%20cristian%20mihai.jpg?w=1280 ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSB_eJ_dweFyNX6REsbynbOkazXWv-uCNs1AQ&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSPYFbayrxz0e1e4ESjfkI8wyCYiKsF57oEuiDZlRW2jP_FkamNxFSKw37DcBxK1PnXsnw&usqp=CAU"
+  ],
+  "Cucul": [
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR3H_zwSheUYy_m7tioYtKsPGS0ezl9HCnqhw&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTrpcGIsDIuImf39tFo8E7PsVm5QNU6WskTtQ&s",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRYJ6s7h7nd7SbQci4pmOiA_7mYK3unEPUkBQ&s",
+    " https://media.realitatea.net/multimedia/image/201709/w728/cantatul_cucului_semnificatie_24970700.jpg"
+  ],
+  "Pupaza": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQMbawOO59RWJGTrErQQlXDNLTVXQAHPjNSrw&s",
+    "https://mediacdn.libertatea.ro/unsafe/870x0/smart/filters:format(webp):contrast(8):quality(75)/https://static4.libertatea.ro/wp-content/uploads/2021/09/cum-arata-pupaza.jpg ",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQz_g5cO9kk8zW4QwOI8JhbayLtYdF1YkvgRw&s ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT4qH2Gv99vcnqt1HDZ2EqBjrSxULlGr_QWBQ&s"
+  ],
+  "Bufnita": [
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQAv5alMQOZRh0i_YZ1neAPLe689xjfgx9XaQ&s",
+    "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSuYO2zldemjE1xumvvziN4kkwoSe7Bm5q9VlvGTZD0pKeWaLwsomPGpGWkZbVqTc0zeuA&usqp=CAU ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTac6rt9DnTioDf-vgYU6ct-f6tz11NmjveaQ&s",
+    " https://siberia.russia.birding.day/taxons/301/fronpic1.jpg"
+  ],
+  "Cucuvea": [
+    " https://pasaridinromania.sor.ro/resized/data/2021/07/29/ath-noc-sebastian-bugariujpg_file_6102730c32b9a.jpg?w=2000",
+    "https://media.bzi.ro/unsafe/1210x675/smart/filters:contrast(5):format(webp)/https://bzi.ro/wp-content/uploads/2024/12/bufnita-sau-cucuvea5.jpg ",
+    "https://www.parccozia.ro/resized/foto/p5265925m.jpg?w=1800 ",
+    " https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRvJJzINXAdc-WpIZOf6OzWqgBMvzoqWayul1JXcM2Ufy6ayF3_XtNYYShrrCkDbXGtmGg&usqp=CAU"
+  ]
+
+
+};
+
+let curiozitatiPasari = [
+      'Ciocârlia are un repertoriu complex, cu sute de variații și imitații. Uneori imită și sunetele altor păsări. Masculii pot emite până la 700 de triluri pe minut. Da, ai citit bine!',
+      'Cântă ca o adevărată divă – și noaptea!Spre deosebire de multe alte păsări, privighetoarea cântă și pe timp de noapte, mai ales în sezonul de împerechere. Cântecul ei e incredibil de puternic și complex – ajunge chiar la 90 de decibeli, cât o mașină aflată în mers',
+      'Este una dintre cele mai inteligente păsări. Stăncuțele sunt capabile de recunoaștere facială, folosesc unelte simple, au memorie socială și pot învăța prin observație. Unele studii arată că pot colabora între ele pentru a rezolva probleme, aproape ca niște corvide',
+      'Turturelele sunt monogame și formează perechi stabile, adesea pe viață. Din acest motiv, au devenit simboluri universale ale dragostei, fidelității și păcii în multe culturi și religii',
+      'Macaleandrul este cunoscut pentru că urmărește oamenii în grădină sau pădure, mai ales dacă sapi pământul – speră să găsească viermi și insecte ușor de prins. În Marea Britanie, este considerat pasărea grădinarilor.',
+      'Pițigoiul este foarte inteligent și capabil să rezolve diverse provocări. De exemplu, a fost observat utilizând unelte pentru a obține hrană. De asemenea, poate învăța rapid să folosească diverse tipuri de hrănitori și să evite capcanele',
+      'Codobătura este faimoasă pentru mișcările rapide și continue ale cozii, pe care o mișcă în sus și în jos într-un mod caracteristic. Aceasta este o metodă de a-și atrage partenerii și, totodată, o metodă de a își proteja teritoriul.',
+      'Studiile arată că este capabilă de rezolvare de probleme și de planificare pe termen lung, mai ales când vine vorba de ascunderea ghindelor pentru iarnă. De asemenea, poate imita sunetele altor păsări și chiar unele sunete umane, cum ar fi clopoțele sau cântatul altor specii',
+      'Cotofana este o pasăre extrem de inteligentă, cunoscută pentru abilitățile sale cognitive remarcabile. Se consideră că are un creier proporțional mai mare decât al altor păsări, ceea ce îi permite să rezolve probleme complexe, să folosească unelte și chiar să învețe prin observație',
+      'Cântecul său este adesea considerat unul dintre cele mai frumoase din pădurile de la noi din țară și poate fi auzit de la distanțe mari.',
+      'Ciocănitoarele sunt celebre pentru ciocul lor puternic și dur, pe care îl folosesc pentru a bate ritmic în copaci, căutând insecte, larve și alte surse de hrană sub scoarța acestora. Ciocul este extrem de robust și poate rezista la sute de lovituri pe minut',
+      'Graurii sunt foarte buni la imitarea sunetelor. Pot reproduce sunete din mediul înconjurător, cum ar fi vocile altor păsări, telefoane mobile, clopoței sau chiar zgomote din mediul urban',
+      'Ghionoaia este o pasăre relativ timidă și evită adesea contactul cu oamenii. Spre deosebire de alte ciocănitori, care pot fi mai vizibile în pădure, ghionoaia preferă să rămână într-un loc mai retras și să se hrănească fără a atrage prea multă atenție',
+      'Pitulicea este o pasăre foarte activă și energică. Se deplasează rapid prin vegetație și adesea poate fi observată zburând rapid printre crengi sau căutând hrană pe sol. ',
+      'Una dintre trăsăturile remarcabile ale uliului păsărar este abilitatea de a zbura rapid și manevrabil printre copaci și vegetație. Această abilitate îl face un vânător deosebit de eficient, capabil să prindă prada în medii dificile și să execute manevre bruște pentru a o captura',
+      'Deși nu este la fel de cunoscut ca altele, cinteza joacă un rol important în polenizarea plantelor și în distribuirea semințelor. Hranindu-se cu fructe și boabe, ajută la răspândirea semințelor în diferite zone',
+      'Gugustiucul este o pasare care se modeleaza perfect dupa orice tip de habitat sau clima, prezentand rezistenta ridicata de la foarte frig la foarte cald',
+      'Cuibul de grangur este construit de către femelă și este asemănător unui hamac, fiind deseori agățat de ramuri în formă de furcă',
+      'Pasărea sticlete reprezintă una dintre speciile țintă ale braconajului, fiind capturate pentru a fi vândute ca păsări de colivie',
+      'Botgrosul este o pasare mica cu cioc puternic cu care poate sparge  samburi de cirese, caise sau nuca',
+      'Un strigăt al unui pui de cuc poate fi atât de puternic când îi este foame, încât poate convinge alte păsări, din alte specii, să-l hrănească',
+      'Ciocul, cu totul aparte, este cafeniu deschis, lung, curbat în jos, îngust și ascuțit la vârf.Isi poate deschide cum vrea ea creasta.Nu-și face curățenie în cuib. Din contra, își depune excrementele în cuib. Dar în felul acesta pupăza își apără puii de păsările răpitoare. Mirosul oribil care se degajă din cuibul pupezei este un excelent mijloc de apărare.',
+      'Bufnița este cea mai mare pasăre nocturnă răpitoare.',
+      'Cucuveaua nu este o pasăre migratoare, pe timpul iernii folosindu-se de un depozit de grăsime acumulat în corp în anotimpurile calde.'
+    ];
+    let images = [
+      'https://wikianimals.eu/api/img/88638b8a7d6b609af2c3e623e6c246d7',
+      'https://mediacdn.libertatea.ro/unsafe/1260x708/smart/filters:format(webp):contrast(8):quality(75)/https://static4.libertatea.ro/wp-content/uploads/2022/04/ce-seimbolizeaza-privighetoarea.jpg',
+      'https://wildtravel.ro/wp-content/uploads/2023/02/corvus-monedula.jpg',
+      'https://wikianimals.eu/api/img/6dc1df33cd7f7f1c579ec5fe827a7a78',
+      'https://pasaridinromania.sor.ro/resized/data/2024/02/08/eri-rubjpg_file_65c4d08f7da45.jpg?w=2000',
+      'https://wikianimals.eu/api/img/c9f68c18839bdb147f7e1c768ef37d2d',
+      'https://www.naturephoto-cz.com/photos/birds/codobaturd-albd-229545.jpg',
+      'https://pasaridinromania.sor.ro/resized/data/2021/01/04/gar-gla-szabo-jozsef-iosif-2jp_file_5ff2d59c2838c.jpg?w=2000',
+      'https://lavanatoare.ro/wp-content/uploads/specii-vanat/67a9d3f2f355f-cotofana.webp',
+      'https://5fdbcabe.delivery.rocketcdn.me/wp-content/uploads/2025/04/Das-Amsel-Maennchen-Wildtiere-in-Europa.webp',
+      'https://camarasdelumini.wordpress.com/wp-content/uploads/2012/03/dendrocopos-leucotos-e1521001587423.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Bird_%2826576011703%29.jpg/500px-Bird_%2826576011703%29.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/b/b3/Green_woodpecker_Franconville_2022_01_21_2.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/e/e0/Flickr_-_Rainbirder_-_Wood_Warbler_%28Phylloscopus_sibilatrix%29.jpg',
+      'https://romania-ro.jouwweb.nl/upload/9/1/0/romania-nl/sperwer-1.large.jpg?0.1081501342209451',
+      'https://upload.wikimedia.org/wikipedia/commons/0/0b/Chaffinch_%28fringilla_coelebs%29_m.jpg',
+      'https://pdm.recreatemanagement.ro/blog/wp-content/uploads/2023/06/gugustiuc_1-1024x683.jpg',
+      'https://upload.wikimedia.org/wikipedia/commons/8/89/Black-naped_Oriole.jpg',
+      'https://static4.libertatea.ro/wp-content/uploads/2021/09/sticlete-pasare.jpg',
+      'https://pasaridinromania.sor.ro/resized/data/2024/02/08/coc-cocjpg_file_65c4cf1f9f45a.jpg?w=2000',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRYJ6s7h7nd7SbQci4pmOiA_7mYK3unEPUkBQ&s',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTdd3VuNkBtxmUCnQy8SV2_84HxWHJhMALeKg&s',
+      'https://upload.wikimedia.org/wikipedia/commons/9/97/Waldohreule_in_freier_Wildbahn.jpg',
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcT2XzFuldRzRuJys6G4sGiwf2aBhERXxjEaaw&s'
+    ];
+    preloadImages();
+    let birdsName = [
+      'Ciocarlie','Privighetoare','Stancuta','Turturica','Macaleandru','Pitigoi','Codobatura',
+      'Gaita','Cotofana','Mierla','Ciocanitoare','Graur','Ciocanitoarea Verde - Ghionoaia','Pitulice',
+      'Uliu Pasarar','Cinteza','Gugustiucul','Grangurul','Sticletele','Botgros','Cucul','Pupaza',
+      'Bufnita','Cucuvea'
+    ];
+
+    //Sunete  pasari
+
+  	
+	  let sunetePasari=[
+
+'https://sounds-mp3.com/mp3/0002038.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Lus meg.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Cor mon.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Col pal.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Eri rub.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_hranitoare/cantece/Par maj.mp3',
+'',
+'https://www.sor.ro/wp-content/uploads/panel_hranitoare/cantece/Gar gla.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Pic pic.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Tur mer.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Dry mar.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Stu vul.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_hranitoare/cantece/Pic can.mp3',
+'https://sounds-mp3.com/mp3/0012487.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_hranitoare/cantece/Acc nis.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_hranitoare/cantece/Fri coe.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Str dec.mp3',
+'',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Coc coc.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Coc coc.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Cuc can.mp3',
+'https://www.vogelstimmen.info/Vogelstimmen_GRATIS/Wiedehopf_Upupa_epops_G_AMPLE-E0815.mp3',
+'https://www.sor.ro/wp-content/uploads/panel_pasari din paduri/cantece specii/Str ura.mp3',
+
+'https://www.sor.ro/wp-content/uploads/panel_cantece/cantece/Ath noc.mp3'
+
+
+
+    ]
+
+    let currentIndex = 0;
+    let autoPlayInterval = null;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    function afiseazaCuriozitatePasare(){
+
+
+      document.getElementById("divCuriozitatiPasari").innerHTML = curiozitatiPasari[currentIndex]
+
+    }
+    //Bara de preogres
+    function updateProgress() {
+  document.getElementById("progressIndicator").innerText = `${currentIndex + 1} / ${images.length}`;
+
+  const progressPercentage = ((currentIndex + 1) / images.length) * 100;
+  document.getElementById("progressBar").style.width = `${progressPercentage}%`;
+  console.log(`Progress: ${currentIndex + 1} din ${images.length} (${progressPercentage.toFixed(2)}%)`);
+
+}
+
+
+
+function afiseazaButonSiImagini() {
+  // Golește div-ul înainte să adaugi un nou buton
+  const moreImagesDiv = document.getElementById('divMoreImages');
+  moreImagesDiv.innerHTML = '';
+
+  // Creează butonul
+  const pasareCurenta = birdsName[currentIndex]; // optional: normalizează
+  const buttonForDisplayMoreImagesBird = document.createElement('button');
+  buttonForDisplayMoreImagesBird.textContent = `Vezi mai multe pasari ${pasareCurenta}`;
+  moreImagesDiv.appendChild(buttonForDisplayMoreImagesBird);
+
+  // Legătură la apăsarea butonului
+  buttonForDisplayMoreImagesBird.addEventListener('click', () => {
+    const divImagini = document.getElementById('divImagini');
+    divImagini.innerHTML = ''; // curăță imaginile vechi
+
+    const imagini = obiectPasari[pasareCurenta];
+
+    if (imagini && Array.isArray(imagini)) {
+      imagini.forEach(src => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = pasareCurenta;
+        img.style.width = "150px";
+        img.style.margin = "10px";
+
+        img.addEventListener("mouseover", () => {
+  img.style.transform = "scale(2.1)";
+});
+
+img.addEventListener("mouseout", () => {
+  img.style.transform = "scale(1)";
+});
+        divImagini.appendChild(img);
+      });
+    } else {
+      divImagini.innerHTML = `<p>Nu sunt imagini disponibile pentru această pasăre.</p>`;
+    }
+  });
+}
+
+
+
+
+
+
+
+
+//Pun pozele in cache pt a se incarca instant pe pagina cand userul da click
+ function preloadImages() {
+  images.forEach(src => {
+    const img = new Image();
+    img.src = src;
+  });
+} 
+
+function changeImage() {
+  const image = document.getElementById("galleryImage");
+  const name = document.getElementById("nameOfBird");
+
+
+
+
+  //Pulse animation on image gallery
+  image.style.animation = "pulse 1s infinite";
+  // 1. Fade out
+  image.style.opacity = 0;
+
+  //Border on div image
+  image.style.border = "3px solid black";
+
+// Umbra cu un efect de "glow" (strălucire)
+image.style.boxShadow = "0 0 10px rgba(0, 255, 0, 0.7)"; // Umbra verde și mai difuză
+  
+setTimeout(() => {
+    // 2. Schimbă imaginea și textul după 300ms
+    image.src = images[currentIndex];
+    name.innerText = birdsName[currentIndex];
+    //document.getElementById("divCuriozitatiPasari").innerHTML = curiozitatiPasari[currentIndex]
+    // 3. Fade in
+    image.style.opacity = 1;
+    //Put dinamicaly alt for pictures from array birdsName
+   image.alt = birdsName[currentIndex];
+    //Put dinamicaly title for pictures, also the name of bird
+    image.title=birdsName[currentIndex]
+  }, 300);
+  updateProgress()
+}
+    
+    
+    function previousButton() {
+      const divImagini =   document.getElementById('divImagini');
+      divImagini.innerHTML="";
+      document.getElementById("playSoundButton").textContent="Sunet"
+      if (audio) {
+    audio.pause();
+    audio.currentTime = 0;
+      // Adăugăm un eveniment pentru a schimba culoarea înapoi când sunetul se oprește
+ 
+      document.getElementById("playSoundButton").style.backgroundColor = ""; // Culoarea inițială a butonului
+   
+  }
+ 
+      if (currentIndex > 0) {
+        document.getElementById("divCuriozitatiPasari").innerHTML="";
+        currentIndex--;
+        changeImage();
+      }
+      afiseazaButonSiImagini()
+    }
+
+    function nextImage() {
+
+      const divImagini =   document.getElementById('divImagini');
+      divImagini.innerHTML="";
+ 
+    //Change  the text of audioButton in Sunet
+      document.getElementById("playSoundButton").textContent="Sunet"
+      if (audio) {
+    audio.pause();
+    audio.currentTime = 0;
+    document.getElementById("playSoundButton").style.backgroundColor = ""; // Culoarea inițială a butonului
+  }
+
+ 
+      currentIndex++;
+      updateProgress()
+document.getElementById("divCuriozitatiPasari").innerHTML="";
+      if (currentIndex === images.length) {
+        document.getElementById('playSoundButton').style.removeProperty('background-color');
+        document.getElementById("nameOfBird").innerHTML = "";
+        document.getElementById('finalMessage').innerText = "Game Over! All images have been displayed.";
+        document.getElementById("galleryImage").src = 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSIybVxL4wc2eP0Jr2S7vrNNKFzaYxPIuzjtg&s';
+        document.getElementById("nextButton").disabled = true;
+        document.getElementById("previousButton").disabled = true;
+document.getElementById("startAutoPlay").disabled = true;
+document.getElementById("previousButton").disabled = true;
+document.getElementById("curiozitati").disabled = true;
+document.getElementById("curiozitati").disabled = true;
+//document.getElementById("playSoundButton").disabled = true;
+
+
+        // Stop autoplay if running
+        clearInterval(autoPlayInterval);
+        autoPlayInterval = null;
+        //document.getElementById("startAutoPlay").disabled = false;
+        document.getElementById("stopAutoPlay").disabled = true;
+
+        let restartButton = document.createElement("button");
+        restartButton.innerText = "Restart";
+        restartButton.id = "butonRestart";
+        document.getElementById('finalMessage').appendChild(restartButton);
+
+        restartButton.addEventListener("click", () => {
+          currentIndex = 0;
+          document.getElementById("nameOfBird").innerHTML = birdsName[currentIndex];
+          updateProgress()
+          document.getElementById("nextButton").disabled = false;
+          document.getElementById("previousButton").disabled = false;
+          document.getElementById('finalMessage').innerText = "";
+          document.getElementById("galleryImage").src = images[currentIndex];
+
+          // Stop autoplay if running
+          clearInterval(autoPlayInterval);
+          autoPlayInterval = null;
+          document.getElementById("startAutoPlay").disabled = false;
+          document.getElementById("stopAutoPlay").disabled = true;
+        });
+
+        return;
+      }
+     
+      afiseazaButonSiImagini()
+      changeImage();
+    }
+
+    function ascultaSunet() {
+  const button = document.getElementById('playSoundButton'); // Ensure the button is selected
+
+  // Check if the bird has a sound file
+  if (!sunetePasari[currentIndex]) {
+    alert("Sunet indisponibil pentru aceasta pasare");
+    return; // Stop execution if there's no sound available
+  }
+
+  // Pause previous audio if any is playing
+  if (audio) {
+    audio.pause();
+    audio.currentTime = 0;
+  }
+
+  // Play the new sound for the current bird
+  const sunet = sunetePasari[currentIndex];
+  if (sunet) {
+    audio = new Audio(sunet);
+    audio.play();
+     // Schimbăm culoarea butonului în verde când sunetul începe
+     button.style.backgroundColor = "green";
+     button.textContent="🎵"
+
+
+  }
+
+  // Add the 'playing' class to the button for the animation effect
+  button.classList.add('playing');
+
+  // Remove the 'playing' class after the animation ends
+  setTimeout(() => {
+    button.classList.remove('playing');
+  }, 1600); // Duration of the bounce animation (same as in the CSS)
+}
+
+
+
+
+
+    document.getElementById("nextButton").addEventListener("click", nextImage);
+    document.getElementById("previousButton").addEventListener("click", previousButton);
+
+    document.getElementById("startAutoPlay").addEventListener("click", () => {
+  
+      if (!autoPlayInterval) {
+        autoPlayInterval = setInterval(nextImage, 8000);
+        document.getElementById("startAutoPlay").disabled = true;
+        document.getElementById("stopAutoPlay").disabled = false;
+      }
+      
+    });
+
+    document.getElementById("stopAutoPlay").addEventListener("click", () => {
+      clearInterval(autoPlayInterval);
+      autoPlayInterval = null;
+      document.getElementById("startAutoPlay").disabled = false;
+      document.getElementById("stopAutoPlay").disabled = true;
+    });
+
+    changeImage();
+    afiseazaButonSiImagini()
+  </script>
+</body>
+</html>
